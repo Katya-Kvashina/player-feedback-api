@@ -1,0 +1,11 @@
+**
+!composer.json
+!composer.lock
+!docker/
+!docker/php/
+!docker/php/Dockerfile
+!docker/php/app.ini
+!public/
+!public/**
+!src/
+!src/**

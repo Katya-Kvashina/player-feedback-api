@@ -1,0 +1,16 @@
+{
+    "name": "player-feedback/player-feedback-api",
+    "description": "Standalone REST API for player suggestions and voting",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": "~8.4.0",
+        "ext-pdo": "*",
+        "ext-pdo_pgsql": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    }
+}
