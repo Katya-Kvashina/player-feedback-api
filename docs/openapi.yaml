@@ -128,7 +128,7 @@ paths:
   /api/v1/suggestions:
     get:
       operationId: listSuggestions
-      x-status: planned
+      x-status: implemented
       summary: Получить страницу предложений
       parameters:
         - $ref: '#/components/parameters/Page'

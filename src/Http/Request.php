@@ -16,7 +16,8 @@ final readonly class Request
         public string $method,
         public string $path,
         private string $contentType,
-        public string $authorization
+        public string $authorization,
+        private string $queryString
     ) {
     }
 
@@ -26,7 +27,8 @@ final readonly class Request
             $_SERVER['REQUEST_METHOD'] ?? 'GET',
             explode('?', $_SERVER['REQUEST_URI'] ?? '/', 2)[0],
             $_SERVER['CONTENT_TYPE'] ?? '',
-            $_SERVER['HTTP_AUTHORIZATION'] ?? ''
+            $_SERVER['HTTP_AUTHORIZATION'] ?? '',
+            $_SERVER['QUERY_STRING'] ?? ''
         );
     }
 
@@ -58,6 +60,25 @@ final readonly class Request
         $fields = get_object_vars($object);
         if (count($fields) !== count($expectedFields) || array_diff($expectedFields, array_keys($fields)) !== []) {
             throw HttpError::invalidInput();
+        }
+
+        return $fields;
+    }
+
+    public function query(array $allowedFields): array
+    {
+        $fields = [];
+        if ($this->queryString === '') {
+            return $fields;
+        }
+
+        foreach (explode('&', $this->queryString) as $pair) {
+            [$encodedName, $encodedValue] = array_pad(explode('=', $pair, 2), 2, '');
+            $name = urldecode($encodedName);
+            if (!in_array($name, $allowedFields, true) || array_key_exists($name, $fields)) {
+                throw HttpError::invalidInput();
+            }
+            $fields[$name] = urldecode($encodedValue);
         }
 
         return $fields;

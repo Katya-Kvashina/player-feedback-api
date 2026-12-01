@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Model;
 
 use App\Database;
+use Throwable;
 
 final readonly class Suggestions
 {
@@ -45,6 +46,37 @@ final readonly class Suggestions
 
         $row = $statement->fetch();
         return $row === false ? null : self::present($row);
+    }
+
+    public function page(int $page, int $limit, string $sort): array
+    {
+        $order = match ($sort) {
+            'newest' => 's.created_at DESC, s.id DESC',
+            'popular' => 'votes_count DESC, s.created_at DESC, s.id DESC',
+        };
+
+        return $this->paginate(self::SELECT_SUGGESTIONS . ' ORDER BY ' . $order, $page, $limit);
+    }
+
+    private function paginate(string $query, int $page, int $limit, array $parameters = []): array
+    {
+        $pdo = $this->database->connection();
+        $pdo->beginTransaction();
+        try {
+            $pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+            $total = $pdo->query('SELECT COUNT(*) FROM suggestions')->fetchColumn();
+            $statement = $pdo->prepare($query . ' LIMIT :limit OFFSET :offset');
+            $statement->execute($parameters + ['limit' => $limit, 'offset' => ($page - 1) * $limit]);
+            $items = array_map(self::present(...), $statement->fetchAll());
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $exception;
+        }
+
+        return ['items' => $items, 'meta' => ['page' => $page, 'limit' => $limit, 'total' => $total]];
     }
 
     private static function present(array $row): array

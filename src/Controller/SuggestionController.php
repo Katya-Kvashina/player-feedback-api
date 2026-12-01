@@ -35,6 +35,26 @@ final readonly class SuggestionController
         return new JsonResponse(200, $suggestion);
     }
 
+    public function index(Request $request): JsonResponse
+    {
+        $query = $request->query(['page', 'limit', 'sort']);
+        [$page, $limit] = $this->pagination($query);
+        $sort = $query['sort'] ?? 'newest';
+        if (!in_array($sort, ['newest', 'popular'], true)) {
+            throw HttpError::invalidInput();
+        }
+
+        return new JsonResponse(200, $this->suggestions->page($page, $limit, $sort));
+    }
+
+    private function pagination(array $query): array
+    {
+        return [
+            $this->positiveInt($query['page'] ?? '1', 100000),
+            $this->positiveInt($query['limit'] ?? '20', 100),
+        ];
+    }
+
     private function text(mixed $value, int $maximum): string
     {
         if (!is_string($value) || str_contains($value, "\0")) {

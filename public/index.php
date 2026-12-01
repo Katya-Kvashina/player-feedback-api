@@ -26,7 +26,7 @@ $router = new Router([
     '/api/v1/auth/register' => ['POST' => [$auth, 'register']],
     '/api/v1/auth/login' => ['POST' => [$auth, 'login']],
     '/api/v1/users/me' => ['GET' => [$auth, 'currentUser']],
-    '/api/v1/suggestions' => ['POST' => [$suggestions, 'create']],
+    '/api/v1/suggestions' => ['GET' => [$suggestions, 'index'], 'POST' => [$suggestions, 'create']],
 ], [
     '~\A/api/v1/suggestions/([^/]+)\z~' => ['GET' => [$suggestions, 'show']],
 ]);
