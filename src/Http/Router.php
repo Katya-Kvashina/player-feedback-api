@@ -6,19 +6,33 @@ namespace App\Http;
 
 final readonly class Router
 {
-    /** @param array<string, array<string, callable(): JsonResponse>> $routes */
-    public function __construct(private array $routes)
+    /**
+     * @param array<string, array<string, callable>> $routes Exact paths
+     * @param array<string, array<string, callable>> $parameterizedRoutes Regex patterns with positional captures
+     */
+    public function __construct(private array $routes, private array $parameterizedRoutes = [])
     {
     }
 
-    public function dispatch(string $method, string $path): JsonResponse
+    public function dispatch(Request $request): JsonResponse
     {
-        $handlers = $this->routes[$path] ?? null;
+        $arguments = [];
+        $handlers = $this->routes[$request->path] ?? null;
+        if ($handlers === null) {
+            foreach ($this->parameterizedRoutes as $pattern => $candidate) {
+                if (preg_match($pattern, $request->path, $matches) === 1) {
+                    $handlers = $candidate;
+                    $arguments = array_map(rawurldecode(...), array_slice($matches, 1));
+                    break;
+                }
+            }
+        }
+
         if ($handlers === null) {
             return JsonResponse::error(404, 'route_not_found', 'Route not found.');
         }
 
-        $handler = $handlers[$method] ?? null;
+        $handler = $handlers[$request->method] ?? null;
         if ($handler === null) {
             return JsonResponse::error(
                 405,
@@ -28,6 +42,6 @@ final readonly class Router
             );
         }
 
-        return $handler();
+        return $handler($request, ...$arguments);
     }
 }

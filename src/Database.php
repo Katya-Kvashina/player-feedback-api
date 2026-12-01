@@ -9,6 +9,19 @@ use RuntimeException;
 
 final class Database
 {
+    private ?PDO $connection = null;
+
+    public function connection(): PDO
+    {
+        return $this->connection ??= self::connect();
+    }
+
+    public static function isUnavailable(\PDOException $error): bool
+    {
+        $sqlState = (string) $error->getCode();
+        return str_starts_with($sqlState, '08') || in_array($sqlState, ['57P01', '57P02', '57P03'], true);
+    }
+
     public static function connect(): PDO
     {
         $host = (string) getenv('DB_HOST');

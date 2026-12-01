@@ -8,7 +8,7 @@ final readonly class JsonResponse
 {
     public function __construct(
         private int $status,
-        private array $body,
+        private ?array $body,
         private array $headers = []
     ) {
     }
@@ -20,10 +20,14 @@ final readonly class JsonResponse
 
     public function send(): void
     {
-        $json = json_encode($this->body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        $json = $this->body === null
+            ? ''
+            : json_encode($this->body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
 
         http_response_code($this->status);
-        header('Content-Type: application/json');
+        if ($this->body !== null) {
+            header('Content-Type: application/json');
+        }
         header('Cache-Control: no-store');
         foreach ($this->headers as $name => $value) {
             header($name . ': ' . $value);

@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use App\Controller\HealthController;
+use App\Database;
+use App\Http\HttpError;
 use App\Http\JsonResponse;
+use App\Http\Request;
 use App\Http\Router;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
@@ -12,12 +15,14 @@ $router = new Router([
     '/health' => ['GET' => [new HealthController(), 'show']],
 ]);
 
-$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-$path = explode('?', $_SERVER['REQUEST_URI'] ?? '/', 2)[0];
-
 try {
-    $router->dispatch($method, $path)->send();
+    $router->dispatch(Request::fromGlobals())->send();
+} catch (HttpError $error) {
+    JsonResponse::error($error->status, $error->errorCode, $error->getMessage(), $error->headers)->send();
 } catch (Throwable $exception) {
     error_log('Unhandled application error: ' . $exception::class);
-    JsonResponse::error(500, 'internal_error', 'An internal error occurred.')->send();
+    $response = $exception instanceof PDOException && Database::isUnavailable($exception)
+        ? JsonResponse::error(503, 'service_unavailable', 'Application is temporarily unavailable.')
+        : JsonResponse::error(500, 'internal_error', 'An internal error occurred.');
+    $response->send();
 }
