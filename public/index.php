@@ -11,8 +11,9 @@ use App\Http\HttpError;
 use App\Http\JsonResponse;
 use App\Http\Request;
 use App\Http\Router;
-use App\Model\Users;
 use App\Model\Suggestions;
+use App\Model\Users;
+use App\Model\Votes;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
@@ -20,7 +21,7 @@ $database = new Database();
 $users = new Users($database);
 $authenticator = new Authenticator($users);
 $auth = new AuthController($users, $authenticator);
-$suggestions = new SuggestionController(new Suggestions($database), $authenticator);
+$suggestions = new SuggestionController(new Suggestions($database), $authenticator, new Votes($database));
 $router = new Router([
     '/health' => ['GET' => [new HealthController(), 'show']],
     '/api/v1/auth/register' => ['POST' => [$auth, 'register']],
@@ -29,6 +30,10 @@ $router = new Router([
     '/api/v1/suggestions' => ['GET' => [$suggestions, 'index'], 'POST' => [$suggestions, 'create']],
 ], [
     '~\A/api/v1/suggestions/([^/]+)\z~' => ['GET' => [$suggestions, 'show']],
+    '~\A/api/v1/suggestions/([^/]+)/vote\z~' => [
+        'PUT' => [$suggestions, 'changeVote'],
+        'DELETE' => [$suggestions, 'changeVote'],
+    ],
 ]);
 
 try {

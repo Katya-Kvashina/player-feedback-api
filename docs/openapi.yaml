@@ -261,7 +261,7 @@ paths:
       - $ref: '#/components/parameters/SuggestionId'
     put:
       operationId: putVote
-      x-status: planned
+      x-status: implemented
       summary: Установить собственный голос
       security:
         - bearerAuth: []
@@ -280,7 +280,7 @@ paths:
           $ref: '#/components/responses/Unavailable'
     delete:
       operationId: deleteVote
-      x-status: planned
+      x-status: implemented
       summary: Снять собственный голос
       security:
         - bearerAuth: []

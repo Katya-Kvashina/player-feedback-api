@@ -9,11 +9,15 @@ use App\Http\HttpError;
 use App\Http\JsonResponse;
 use App\Http\Request;
 use App\Model\Suggestions;
+use App\Model\Votes;
 
 final readonly class SuggestionController
 {
-    public function __construct(private Suggestions $suggestions, private Authenticator $authenticator)
-    {
+    public function __construct(
+        private Suggestions $suggestions,
+        private Authenticator $authenticator,
+        private Votes $votes
+    ) {
     }
 
     public function create(Request $request): JsonResponse
@@ -45,6 +49,20 @@ final readonly class SuggestionController
         }
 
         return new JsonResponse(200, $this->suggestions->page($page, $limit, $sort));
+    }
+
+    public function changeVote(Request $request, string $id): JsonResponse
+    {
+        $user = $this->authenticator->requireUser($request);
+        $suggestionId = $this->positiveInt($id, 2147483647);
+        $exists = $request->method === 'PUT'
+            ? $this->votes->add($suggestionId, $user['id'])
+            : $this->votes->remove($suggestionId, $user['id']);
+        if (!$exists) {
+            throw new HttpError(404, 'suggestion_not_found', 'Suggestion not found.');
+        }
+
+        return new JsonResponse(204, null);
     }
 
     private function pagination(array $query): array
