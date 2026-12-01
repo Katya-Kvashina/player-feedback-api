@@ -1,43 +1,50 @@
 # Архитектура сервиса
 
-Player Feedback API развёртывается как одно PHP-приложение с собственной PostgreSQL. Внешний интерфейс — HTTP и JSON. Nginx принимает HTTP, PHP-FPM выполняет приложение, PostgreSQL хранит данные. На этапе 1 приложение обслуживает проверку доступности БД. Структура бизнес-операций MVP описана в [требованиях](requirements.md) и [контракте](openapi.yaml).
+Player Feedback API — автономное PHP-приложение с собственной PostgreSQL. Nginx принимает HTTP и передаёт запросы в PHP-FPM. Монолит приложения построен по MVC: контроллеры ведут сценарии API, модели выполняют операции с данными, `JsonResponse` представляет результат в HTTP и JSON.
 
-## Компоненты и структура
+## Компоненты
 
-| Компонент этапа 1 | Ответственность |
+| Компонент | Ответственность |
 | --- | --- |
-| `public/index.php` | Единая точка входа, подключение Composer, регистрация маршрутов и обработка непредвиденных ошибок. |
-| `App\Http\Router` | Выбор обработчика по точным пути и методу. Путь без совпадения даёт `404`. Неподдерживаемый метод для известного пути даёт `405` с `Allow`. |
-| `App\Controller\HealthController` | Контроллер состояния. Делегирует открытие PDO-соединения и выполняет проверочный запрос. |
-| `App\Database` | Конфигурация подключения, создание PDO, исключения при сбоях и настоящие подготовленные запросы. |
-| `App\Http\JsonResponse` | HTTP-представление. Формирует JSON, код ответа и заголовки. |
+| `public/index.php` | Подключение Composer, связывание компонентов, регистрация маршрутов и перевод ошибок в HTTP-ответы. |
+| `App\Http\Request`, `Router`, `HttpError` | Разбор JSON и строки запроса, выбор обработчика, передача параметров пути и ожидаемых ошибок. |
+| `App\Controller\HealthController` | Проверочный PDO-запрос к PostgreSQL. |
+| `App\Controller\AuthController` | Регистрация, вход и текущий профиль. |
+| `App\Controller\SuggestionController` | Создание, выдача, рекомендации, установка и отмена голоса. |
+| `App\Auth\Authenticator` | Выпуск JWT, проверка токена и поиск его владельца. |
+| `App\Model\Users`, `Suggestions`, `Votes` | Подготовленные SQL-запросы для пользователей, предложений и голосов. |
+| `App\Database` | PDO-подключение из окружения и классификация ошибок доступности БД. |
+| `App\Http\JsonResponse` | Статус, заголовки, JSON или пустое тело для `204`. |
+| `App\MigrationRunner` | Явная CLI-команда применения SQL-миграций через `bin/migrate.php`. |
 
 ```text
 player-feedback-api/
   compose.yaml
   composer.json
   composer.lock
+  bin/migrate.php
+  database/migrations/001_initial_schema.sql
   docker/
     nginx/default.conf
     php/Dockerfile
     php/app.ini
   public/index.php
   src/
-    Controller/HealthController.php
+    Auth/Authenticator.php
+    Controller/{AuthController,HealthController,SuggestionController}.php
+    Http/{HttpError,JsonResponse,Request,Router}.php
+    Model/{Suggestions,Users,Votes}.php
     Database.php
-    Http/JsonResponse.php
-    Http/Router.php
+    MigrationRunner.php
   docs/
   tests/
 ```
 
-Зависимости направлены от точки входа к маршрутизатору и контроллеру, от контроллера к доступу к БД и представлению. На этапе MVP модели доступа к данным будут работать с пользователями, предложениями и голосами через PDO. Им передаются проверенные значения. Компоненты приложения выполнят валидацию, проверку JWT и правила операций. Контроллеры будут связывать эти шаги с REST-контрактом. JSON останется представлением результата.
-
 ## Прохождение запроса
 
-1. Nginx принимает HTTP-запрос и применяет лимит тела. FastCGI вызывает `/app/public/index.php` в PHP-FPM, передавая исходный URI, метод и заголовки.
-2. `public/index.php` подключает Composer и передаёт `Router::dispatch()` метод и часть URI до знака `?`. Для `GET /health` выбирается `HealthController::show()`. Подключение к БД выполняется внутри выбранного обработчика.
-3. `Database::connect()` создаёт PDO-соединение из переменных окружения. Контроллер выполняет `SELECT 1` и создаёт `JsonResponse`. При сбое PDO он пишет общее диагностическое сообщение в журнал и формирует `503`.
-4. `JsonResponse::send()` передаёт статус и JSON через PHP-FPM в Nginx. При необработанном исключении точка входа пишет тип исключения в журнал и возвращает общую ошибку `500`.
+1. Nginx применяет лимит тела и через FastCGI передаёт метод, URI и заголовки в `/app/public/index.php`.
+2. Точка входа создаёт `Request` через `fromGlobals()`. `Router::dispatch()` проверяет точные пути, затем шаблоны. Неизвестный путь даёт `404`, неподдерживаемый метод — `405` с `Allow`.
+3. Контроллер применяет правила операции. В защищённой операции `Authenticator::requireUser()` проверяет токен и получает профиль. Модели получают проверенные параметры и используют одно лениво открываемое PDO-соединение на запрос.
+4. `JsonResponse::send()` отправляет ответ. `HttpError` задаёт ожидаемую HTTP-ошибку. Точка входа переводит сбои PDO по SQLSTATE доступности в `503`, остальные неожиданные исключения в `500`. `GET /health` отдельно сообщает о недоступности БД кодом `database_unavailable`.
 
-Среда проверена с PHP 8.4.28, PDO и `pdo_pgsql` 8.4.28, Composer 2.10.3, Nginx 1.28.3, PostgreSQL 17.12, Docker Engine 29.8.2 и Docker Compose 5.5.1. Composer загружает `App\` из `src/` по PSR-4. Сторонних PHP-пакетов в `composer.lock` пока нет. OpenAPI 3.0.4 служит контрактом. Тестовые инструменты указаны в [описании проверок](testing.md).
+PHP 8.4.28 и PDO с `pdo_pgsql` работают в PHP-FPM, Nginx имеет версию 1.28.3, PostgreSQL — 17.12. Composer 2.10.3 загружает пространство имён `App\` из `src/` по PSR-4. JWT обрабатывает `firebase/php-jwt` 7.2.1, версия закреплена в `composer.lock`. [Контракт OpenAPI 3.0.4](openapi.yaml) описывает операции, [результаты проверок](testing.md) содержат сведения о тестовой среде.
