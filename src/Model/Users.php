@@ -24,4 +24,24 @@ final readonly class Users
         $user = $statement->fetch();
         return $user === false ? null : $user;
     }
+
+    public function findWithPassword(string $login): ?array
+    {
+        $statement = $this->database->connection()->prepare(
+            'SELECT id, password_hash FROM users WHERE login = :login'
+        );
+        $statement->execute(['login' => $login]);
+
+        $user = $statement->fetch();
+        return $user === false ? null : $user;
+    }
+
+    public function find(int $id): ?array
+    {
+        $statement = $this->database->connection()->prepare('SELECT id, login FROM users WHERE id = :id');
+        $statement->execute(['id' => $id]);
+
+        $user = $statement->fetch();
+        return $user === false ? null : $user;
+    }
 }

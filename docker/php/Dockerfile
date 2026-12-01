@@ -3,7 +3,7 @@ FROM composer:2.10.3 AS composer-bin
 FROM php:8.4.28-fpm-bookworm AS runtime
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libpq-dev \
+    && apt-get install -y --no-install-recommends libpq-dev unzip \
     && docker-php-ext-install -j"$(nproc)" pdo_pgsql \
     && apt-mark manual libpq5 \
     && apt-get purge -y --auto-remove libpq-dev \

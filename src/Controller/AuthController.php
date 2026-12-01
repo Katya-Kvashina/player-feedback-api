@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Auth\Authenticator;
 use App\Http\HttpError;
 use App\Http\JsonResponse;
 use App\Http\Request;
@@ -11,7 +12,10 @@ use App\Model\Users;
 
 final readonly class AuthController
 {
-    public function __construct(private Users $users)
+    // Fixed bcrypt value for a comparable password verification when a login is absent.
+    private const string DUMMY_HASH = '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
+
+    public function __construct(private Users $users, private Authenticator $authenticator)
     {
     }
 
@@ -24,6 +28,27 @@ final readonly class AuthController
         }
 
         return new JsonResponse(201, $user);
+    }
+
+    public function login(Request $request): JsonResponse
+    {
+        [$login, $password] = $this->credentials($request);
+        $user = $this->users->findWithPassword($login);
+        $valid = password_verify($password, $user['password_hash'] ?? self::DUMMY_HASH);
+        if (!$valid || $user === null) {
+            throw new HttpError(401, 'invalid_credentials', 'Invalid login or password.');
+        }
+
+        return new JsonResponse(200, [
+            'access_token' => $this->authenticator->issue($user['id']),
+            'token_type' => 'Bearer',
+            'expires_in' => Authenticator::TOKEN_TTL,
+        ]);
+    }
+
+    public function currentUser(Request $request): JsonResponse
+    {
+        return new JsonResponse(200, $this->authenticator->requireUser($request));
     }
 
     private function credentials(Request $request): array

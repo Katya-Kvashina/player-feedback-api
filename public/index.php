@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Auth\Authenticator;
 use App\Controller\AuthController;
 use App\Controller\HealthController;
 use App\Database;
@@ -14,10 +15,14 @@ use App\Model\Users;
 require dirname(__DIR__) . '/vendor/autoload.php';
 
 $database = new Database();
-$auth = new AuthController(new Users($database));
+$users = new Users($database);
+$authenticator = new Authenticator($users);
+$auth = new AuthController($users, $authenticator);
 $router = new Router([
     '/health' => ['GET' => [new HealthController(), 'show']],
     '/api/v1/auth/register' => ['POST' => [$auth, 'register']],
+    '/api/v1/auth/login' => ['POST' => [$auth, 'login']],
+    '/api/v1/users/me' => ['GET' => [$auth, 'currentUser']],
 ]);
 
 try {

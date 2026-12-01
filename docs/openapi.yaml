@@ -74,7 +74,7 @@ paths:
   /api/v1/auth/login:
     post:
       operationId: login
-      x-status: planned
+      x-status: implemented
       summary: Получить JWT access token
       requestBody:
         $ref: '#/components/requestBodies/Credentials'
@@ -107,7 +107,7 @@ paths:
   /api/v1/users/me:
     get:
       operationId: getCurrentUser
-      x-status: planned
+      x-status: implemented
       summary: Получить профиль владельца токена
       security:
         - bearerAuth: []
