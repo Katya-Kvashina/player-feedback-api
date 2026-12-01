@@ -11,11 +11,11 @@ final class Database
 {
     public static function connect(): PDO
     {
-        $host = getenv('DB_HOST') ?: '';
+        $host = (string) getenv('DB_HOST');
         $port = filter_var(getenv('DB_PORT'), FILTER_VALIDATE_INT, [
             'options' => ['min_range' => 1, 'max_range' => 65535],
         ]);
-        $name = getenv('DB_NAME') ?: '';
+        $name = (string) getenv('DB_NAME');
         $user = getenv('DB_USER');
         $password = getenv('DB_PASSWORD');
 
