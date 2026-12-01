@@ -156,7 +156,7 @@ paths:
           $ref: '#/components/responses/Unavailable'
     post:
       operationId: createSuggestion
-      x-status: planned
+      x-status: implemented
       summary: Создать предложение от имени владельца токена
       security:
         - bearerAuth: []
@@ -239,7 +239,7 @@ paths:
       - $ref: '#/components/parameters/SuggestionId'
     get:
       operationId: getSuggestion
-      x-status: planned
+      x-status: implemented
       summary: Получить предложение и фактическое число его голосов
       responses:
         '200':

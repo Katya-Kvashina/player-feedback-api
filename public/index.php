@@ -5,12 +5,14 @@ declare(strict_types=1);
 use App\Auth\Authenticator;
 use App\Controller\AuthController;
 use App\Controller\HealthController;
+use App\Controller\SuggestionController;
 use App\Database;
 use App\Http\HttpError;
 use App\Http\JsonResponse;
 use App\Http\Request;
 use App\Http\Router;
 use App\Model\Users;
+use App\Model\Suggestions;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
@@ -18,11 +20,15 @@ $database = new Database();
 $users = new Users($database);
 $authenticator = new Authenticator($users);
 $auth = new AuthController($users, $authenticator);
+$suggestions = new SuggestionController(new Suggestions($database), $authenticator);
 $router = new Router([
     '/health' => ['GET' => [new HealthController(), 'show']],
     '/api/v1/auth/register' => ['POST' => [$auth, 'register']],
     '/api/v1/auth/login' => ['POST' => [$auth, 'login']],
     '/api/v1/users/me' => ['GET' => [$auth, 'currentUser']],
+    '/api/v1/suggestions' => ['POST' => [$suggestions, 'create']],
+], [
+    '~\A/api/v1/suggestions/([^/]+)\z~' => ['GET' => [$suggestions, 'show']],
 ]);
 
 try {
