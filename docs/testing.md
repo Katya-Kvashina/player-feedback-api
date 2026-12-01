@@ -6,7 +6,7 @@
 
 ### Подготовка изолированного запуска
 
-Скопируйте `.env.example` в `.env.foundation-check`, укажите отдельный `DB_PASSWORD` и свободный `APP_PORT`. В примере используется порт `18080`. Параметр `-p pf-api-foundation-check` изолирует контейнеры, сеть и том от основного проекта.
+Скопируйте `.env.example` в `.env.mvp-check`, укажите отдельные `DB_PASSWORD`, `JWT_SECRET` и свободный `APP_PORT`. В примере используется порт `18082`. Проект `pf-api-mvp-check` использует собственные контейнеры, сеть и том. Для полного прогона нужен тестовый том без предложений. Если в нём уже есть предложения после ручной приёмки, используйте новое имя с суффиксом, например `pf-api-mvp-check-retry`.
 
 Пример для PowerShell из корня репозитория.
 
@@ -14,24 +14,26 @@
 python -m venv .venv
 $testPython = '.\.venv\Scripts\python.exe'
 & $testPython -m pip install -r tests/requirements.txt
-$compose = @('compose', '--env-file', '.env.foundation-check', '-p', 'pf-api-foundation-check')
+$env:MVP_TEST_PROJECT = 'pf-api-mvp-check'
+$compose = @('compose', '--env-file', '.env.mvp-check', '-p', $env:MVP_TEST_PROJECT)
 docker @compose config --quiet
-docker @compose up --build --wait --wait-timeout 70
-$env:API_BASE_URL = 'http://127.0.0.1:18080'
+docker @compose up --build --wait --wait-timeout 60
+docker @compose exec -T php php bin/migrate.php
+$env:API_BASE_URL = "http://$(docker @compose port nginx 80)"
 ```
 
-В оболочке POSIX используйте `.venv/bin/python` и `export API_BASE_URL=http://127.0.0.1:18080`. Параметры Compose передаются напрямую.
+В оболочке POSIX используйте `.venv/bin/python`, `export MVP_TEST_PROJECT=pf-api-mvp-check` и `export API_BASE_URL=http://127.0.0.1:18082`. Укажите то же имя проекта в параметре Compose `-p`.
 
 ### Запуск тестов и проверка контракта
 
 В том же окне PowerShell выполните команды.
 
 ```powershell
-& $testPython -m pytest -q tests
+& $testPython -m pytest -q tests/test_foundation.py tests/mvp_checks.py
 & $testPython -m openapi_spec_validator docs/openapi.yaml
 ```
 
-По окончании проверки `docker @compose down` останавливает тестовый проект и сохраняет изолированный том.
+`tests/mvp_checks.py` запускается явно и работает только с выделенным Compose-проектом. Тесты создают временные записи с уникальным префиксом и удаляют данные этих записей после прогона. Для короткой проверки запущенного API используйте только `tests/test_foundation.py`. По окончании `docker @compose down` останавливает тестовый проект и сохраняет изолированный том.
 
 ## История проверок
 
@@ -77,3 +79,21 @@ docker @compose exec -T php composer check-platform-reqs --lock --no-dev
 #### OpenAPI
 
 Результат — `docs/openapi.yaml: OK`. Для реализованной операции структура JSON и HTTP-коды подтверждены HTTP-проверками. Остальные операции имеют статус `planned`. Их автоматические сценарии, включая проверку рекомендаций на фиксированном времени, относятся к дальнейшим этапам.
+
+### Этап 2. Реализация MVP
+
+Прогон выполнен 1 декабря 2026 года, Europe/Moscow, на коммите `300895bd1a6767b17f0783417d8f8c161052bc4a`. Использованы Windows, PowerShell 7, Docker Engine 29.8.2, Docker Compose 5.5.1, PHP 8.4.28, Composer 2.10.3, Nginx 1.28.3, PostgreSQL 17.12, Python 3.14.0, Pytest 9.0.2, Requests 2.32.5 и валидатор OpenAPI 0.7.2. Выделенный проект `pf-api-mvp-check-verify` запущен на порту `18082` с новым томом БД.
+
+| Проверка | Фактический результат |
+| --- | --- |
+| `docker @compose config --quiet`, `docker @compose up --build --wait --wait-timeout 60` и `nginx -t` в контейнере | Образ собран, три сервиса запущены, конфигурация Nginx действительна. |
+| Два вызова `docker @compose exec -T php php bin/migrate.php` | Первый применил `001_initial_schema.sql`, второй сообщил `No pending migrations.`. TCP-запрос к PostgreSQL под ролью приложения вернул одну запись о миграции. |
+| `find public src bin -type f -name "*.php" -exec php -l {} +` в контейнере PHP | 15 файлов, 0 синтаксических ошибок. |
+| `composer validate --strict --no-check-all` и `composer check-platform-reqs --lock --no-dev` в контейнере PHP | Манифест, lock-файл и требования платформы прошли проверку. `--no-check-all` отключает предупреждение о намеренном закреплении точной версии JWT-пакета. |
+| Pytest, четыре проверки основы | Получены ожидаемые `200`, `404`, `405` и `413`. |
+| Pytest, четыре сценария MVP | Проверены регистрация, дубликат логина, вход, профиль, отказ при неверной подписи и истёкшем JWT, валидация, создание и чтение предложений, восемь конкурентных запросов на один голос, отмена собственного голоса, сортировка, пагинация и рекомендации. |
+| `python -m openapi_spec_validator docs/openapi.yaml` | `docs/openapi.yaml: OK`. |
+
+Итог Pytest — **8 пройдено, 0 упало, 0 пропущено**. При опорном времени `2026-12-01T12:00:00.000Z` лидеры выдач по дате, популярности и рекомендациям различались. Две одинаковые оценки `7` разрешены по убыванию ID при одинаковой дате. Для поддержанного свежего предложения получен балл `7`, для предложения возрастом 35 суток с 30 голосами — `5.166667`. Проверены пустая выдача и переход на вторую страницу с тем же опорным временем.
+
+Ручная приёмка в Postman выполняется пользователем. Проверки этапа покрывают основной функционал и отдельные граничные сценарии. Полный итоговый набор автоматических тестов относится к этапу 3.
