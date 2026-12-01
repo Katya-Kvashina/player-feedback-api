@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http;
 
+use DateTimeImmutable;
+use DateTimeZone;
 use JsonException;
 use RuntimeException;
 use stdClass;
@@ -17,7 +19,8 @@ final readonly class Request
         public string $path,
         private string $contentType,
         public string $authorization,
-        private string $queryString
+        private string $queryString,
+        public DateTimeImmutable $startedAt
     ) {
     }
 
@@ -28,7 +31,8 @@ final readonly class Request
             explode('?', $_SERVER['REQUEST_URI'] ?? '/', 2)[0],
             $_SERVER['CONTENT_TYPE'] ?? '',
             $_SERVER['HTTP_AUTHORIZATION'] ?? '',
-            $_SERVER['QUERY_STRING'] ?? ''
+            $_SERVER['QUERY_STRING'] ?? '',
+            new DateTimeImmutable('now', new DateTimeZone('UTC'))
         );
     }
 

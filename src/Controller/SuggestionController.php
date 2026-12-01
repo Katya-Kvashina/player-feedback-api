@@ -10,9 +10,12 @@ use App\Http\JsonResponse;
 use App\Http\Request;
 use App\Model\Suggestions;
 use App\Model\Votes;
+use DateTimeImmutable;
 
 final readonly class SuggestionController
 {
+    private const string TIMESTAMP_FORMAT = 'Y-m-d\TH:i:s.v\Z';
+
     public function __construct(
         private Suggestions $suggestions,
         private Authenticator $authenticator,
@@ -49,6 +52,29 @@ final readonly class SuggestionController
         }
 
         return new JsonResponse(200, $this->suggestions->page($page, $limit, $sort));
+    }
+
+    public function recommendations(Request $request): JsonResponse
+    {
+        $query = $request->query(['page', 'limit', 'as_of']);
+        [$page, $limit] = $this->pagination($query);
+        $asOf = $query['as_of'] ?? $request->startedAt->format(self::TIMESTAMP_FORMAT);
+        if (str_contains($asOf, "\0") || str_starts_with($asOf, '0000-')) {
+            throw HttpError::invalidInput();
+        }
+
+        $reference = DateTimeImmutable::createFromFormat(
+            '!' . self::TIMESTAMP_FORMAT,
+            $asOf,
+            $request->startedAt->getTimezone()
+        );
+        if ($reference === false || $reference->format(self::TIMESTAMP_FORMAT) !== $asOf
+            || $reference > $request->startedAt
+        ) {
+            throw HttpError::invalidInput();
+        }
+
+        return new JsonResponse(200, $this->suggestions->recommendations($page, $limit, $asOf));
     }
 
     public function changeVote(Request $request, string $id): JsonResponse

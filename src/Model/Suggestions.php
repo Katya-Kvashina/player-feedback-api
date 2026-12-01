@@ -58,6 +58,25 @@ final readonly class Suggestions
         return $this->paginate(self::SELECT_SUGGESTIONS . ' ORDER BY ' . $order, $page, $limit);
     }
 
+    public function recommendations(int $page, int $limit, string $asOf): array
+    {
+        $source = self::SELECT_SUGGESTIONS;
+        $query = <<<SQL
+            SELECT candidate.*,
+                   round(
+                       (candidate.votes_count::numeric + 1) /
+                       (1 + GREATEST(0, EXTRACT(EPOCH FROM (CAST(:as_of AS timestamptz) - candidate.created_at))) / 604800),
+                       6
+                   ) AS score
+            FROM ($source) candidate
+            ORDER BY score DESC, candidate.created_at DESC, candidate.id DESC
+            SQL;
+        $result = $this->paginate($query, $page, $limit, ['as_of' => $asOf]);
+        $result['meta']['as_of'] = $asOf;
+
+        return $result;
+    }
+
     private function paginate(string $query, int $page, int $limit, array $parameters = []): array
     {
         $pdo = $this->database->connection();
@@ -81,7 +100,7 @@ final readonly class Suggestions
 
     private static function present(array $row): array
     {
-        return [
+        $suggestion = [
             'id' => $row['id'],
             'author' => ['id' => $row['author_id'], 'login' => $row['author_login']],
             'title' => $row['title'],
@@ -89,5 +108,10 @@ final readonly class Suggestions
             'created_at' => $row['created_at_utc'],
             'votes_count' => $row['votes_count'],
         ];
+        if (isset($row['score'])) {
+            $suggestion['score'] = (float) $row['score'];
+        }
+
+        return $suggestion;
     }
 }

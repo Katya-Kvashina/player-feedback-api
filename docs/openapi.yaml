@@ -1,10 +1,8 @@
 openapi: 3.0.4
 info:
   title: Player Feedback API
-  version: 0.1.0
-  description: |
-    Операции с x-status: implemented доступны в приложении.
-    Операции с x-status: planned описывают проектные части контракта MVP.
+  version: 0.2.0
+  description: Контракт реализованных операций Player Feedback API.
 servers:
   - url: http://127.0.0.1:8080
     description: Локальный адрес по умолчанию
@@ -198,7 +196,7 @@ paths:
   /api/v1/suggestions/recommendations:
     get:
       operationId: listRecommendations
-      x-status: planned
+      x-status: implemented
       summary: Получить страницу общих рекомендаций
       description: |
         Сначала сортировка по score, created_at и id по убыванию, затем пагинация.
