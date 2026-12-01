@@ -1,0 +1,571 @@
+openapi: 3.0.4
+info:
+  title: Player Feedback API
+  version: 0.1.0
+  description: |
+    Проект контракта MVP. Операция health имеет статус implemented.
+    Операции с x-status: planned описывают контракт этапа 2.
+servers:
+  - url: http://127.0.0.1:8080
+    description: Локальный адрес по умолчанию
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      x-status: implemented
+      summary: Проверить доступ приложения к PostgreSQL
+      responses:
+        '200':
+          description: Запрос SELECT 1 выполнен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example: {status: ok}
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: PostgreSQL или приложение временно недоступны
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                database:
+                  value: {error: {code: database_unavailable, message: Database is unavailable.}}
+                gateway:
+                  value: {error: {code: service_unavailable, message: Application is temporarily unavailable.}}
+  /api/v1/auth/register:
+    post:
+      operationId: register
+      x-status: planned
+      summary: Зарегистрировать пользователя
+      requestBody:
+        $ref: '#/components/requestBodies/Credentials'
+      responses:
+        '201':
+          description: Пользователь создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example: {id: 7, login: player_7}
+        '400':
+          $ref: '#/components/responses/InvalidJson'
+        '409':
+          description: Логин уже используется
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: {error: {code: login_taken, message: Login is already in use.}}
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMedia'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      x-status: planned
+      summary: Получить JWT access token
+      requestBody:
+        $ref: '#/components/requestBodies/Credentials'
+      responses:
+        '200':
+          description: Токен выдан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Token'
+        '400':
+          $ref: '#/components/responses/InvalidJson'
+        '401':
+          description: Неверный логин или пароль
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example: {error: {code: invalid_credentials, message: Invalid login or password.}}
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMedia'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/users/me:
+    get:
+      operationId: getCurrentUser
+      x-status: planned
+      summary: Получить профиль владельца токена
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Публичные поля пользователя
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example: {id: 7, login: player_7}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/suggestions:
+    get:
+      operationId: listSuggestions
+      x-status: planned
+      summary: Получить страницу предложений
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: sort
+          in: query
+          description: 'newest: дата и ID по убыванию. popular: сначала число голосов по убыванию, затем дата и ID по убыванию.'
+          schema:
+            type: string
+            enum: [newest, popular]
+            default: newest
+      responses:
+        '200':
+          description: Страница предложений с общим числом записей
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuggestionPage'
+              example: {items: [], meta: {page: 1, limit: 20, total: 0}}
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      operationId: createSuggestion
+      x-status: planned
+      summary: Создать предложение от имени владельца токена
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuggestionInput'
+            example:
+              title: Сохранение раскладки клавиш
+              description: Добавьте отдельную раскладку для каждого режима.
+      responses:
+        '201':
+          description: Предложение создано
+          headers:
+            Location:
+              schema:
+                type: string
+                example: /api/v1/suggestions/42
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Suggestion'
+        '400':
+          $ref: '#/components/responses/InvalidJson'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMedia'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/suggestions/recommendations:
+    get:
+      operationId: listRecommendations
+      x-status: planned
+      summary: Получить страницу общих рекомендаций
+      description: |
+        Сначала сортировка по score, created_at и id по убыванию, затем пагинация.
+        Для следующей страницы передайте meta.as_of из первого ответа.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: as_of
+          in: query
+          description: Опорное время в UTC с миллисекундами. По умолчанию время начала запроса. Будущие значения дают ошибку 422.
+          schema:
+            $ref: '#/components/schemas/Timestamp'
+      responses:
+        '200':
+          description: Страница рекомендаций
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationPage'
+              example:
+                items:
+                  - id: 42
+                    author: {id: 7, login: player_7}
+                    title: Сохранение раскладки клавиш
+                    description: Добавьте отдельную раскладку для каждого режима.
+                    created_at: '2026-11-29T12:00:00.000Z'
+                    votes_count: 8
+                    score: 7.0
+                meta: {page: 1, limit: 20, total: 1, as_of: '2026-12-01T12:00:00.000Z'}
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/suggestions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/SuggestionId'
+    get:
+      operationId: getSuggestion
+      x-status: planned
+      summary: Получить предложение и фактическое число его голосов
+      responses:
+        '200':
+          description: Предложение найдено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Suggestion'
+        '404':
+          $ref: '#/components/responses/SuggestionNotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/suggestions/{id}/vote:
+    parameters:
+      - $ref: '#/components/parameters/SuggestionId'
+    put:
+      operationId: putVote
+      x-status: planned
+      summary: Установить собственный голос
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Голос существует после операции, включая повторный запрос
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SuggestionNotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    delete:
+      operationId: deleteVote
+      x-status: planned
+      summary: Снять собственный голос
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Голос отсутствует после операции, включая повторный запрос
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/SuggestionNotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT HS256 с издателем player-feedback-api и временем жизни 3600 секунд.
+  parameters:
+    SuggestionId:
+      name: id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    Page:
+      name: page
+      in: query
+      description: Номер страницы, начиная с 1. Страница за концом выдачи содержит пустой массив.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100000
+        default: 1
+    Limit:
+      name: limit
+      in: query
+      description: Максимальное число элементов на странице.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+  requestBodies:
+    Credentials:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Credentials'
+          example: {login: Player_7, password: "example-password-77"}
+  responses:
+    InvalidJson:
+      description: Синтаксически некорректный JSON
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example: {error: {code: invalid_json, message: Invalid JSON.}}
+    Unauthorized:
+      description: Отсутствует действительный токен
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+            example: Bearer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example: {error: {code: unauthorized, message: A valid access token is required.}}
+    SuggestionNotFound:
+      description: Предложение с указанным ID отсутствует
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example: {error: {code: suggestion_not_found, message: Suggestion not found.}}
+    BodyTooLarge:
+      description: Тело запроса превышает 16 КиБ
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example: {error: {code: body_too_large, message: Request body exceeds 16 KiB.}}
+    UnsupportedMedia:
+      description: Для тела запроса ожидается application/json
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example: {error: {code: unsupported_media_type, message: Content-Type must be application/json.}}
+    ValidationError:
+      description: Некорректное поле или параметр
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example: {error: {code: validation_error, message: Invalid input.}}
+    InternalError:
+      description: Внутренняя ошибка приложения
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example: {error: {code: internal_error, message: An internal error occurred.}}
+    Unavailable:
+      description: Приложение временно недоступно
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example: {error: {code: service_unavailable, message: Application is temporarily unavailable.}}
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum: [ok]
+    Id:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 2147483647
+    Timestamp:
+      type: string
+      format: date-time
+      pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$'
+      example: '2026-12-01T12:00:00.000Z'
+    User:
+      type: object
+      required: [id, login]
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        login:
+          type: string
+          pattern: '^[a-z0-9_]{3,32}$'
+    Credentials:
+      type: object
+      required: [login, password]
+      additionalProperties: false
+      properties:
+        login:
+          type: string
+          pattern: '^[a-zA-Z0-9_]{3,32}$'
+          description: Буквы приводятся к нижнему регистру.
+        password:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 72
+          description: От 12 до 72 байт UTF-8. Символ NUL запрещён.
+    Token:
+      type: object
+      required: [access_token, token_type, expires_in]
+      additionalProperties: false
+      properties:
+        access_token:
+          type: string
+          description: JWT в компактной форме.
+        token_type:
+          type: string
+          enum: [Bearer]
+        expires_in:
+          type: integer
+          enum: [3600]
+    SuggestionInput:
+      type: object
+      required: [title, description]
+      additionalProperties: false
+      description: Сервис убирает пробельные символы по краям перед проверкой длины. Символ NUL запрещён.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          description: До 120 кодовых точек после удаления пробелов по краям.
+        description:
+          type: string
+          minLength: 1
+          description: До 2000 кодовых точек после удаления пробелов по краям.
+    Suggestion:
+      type: object
+      required: [id, author, title, description, created_at, votes_count]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        author:
+          $ref: '#/components/schemas/User'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        votes_count:
+          type: integer
+          minimum: 0
+      example:
+        id: 42
+        author: {id: 7, login: player_7}
+        title: Сохранение раскладки клавиш
+        description: Добавьте отдельную раскладку для каждого режима.
+        created_at: '2026-11-29T12:00:00.000Z'
+        votes_count: 8
+    Recommendation:
+      allOf:
+        - $ref: '#/components/schemas/Suggestion'
+        - type: object
+          required: [score]
+          properties:
+            score:
+              type: number
+              minimum: 0
+              description: round((votes_count + 1) / (1 + age_seconds / 604800), 6)
+    PageMeta:
+      type: object
+      required: [page, limit, total]
+      properties:
+        page:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+    SuggestionPage:
+      type: object
+      required: [items, meta]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Suggestion'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    RecommendationPage:
+      type: object
+      required: [items, meta]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Recommendation'
+        meta:
+          allOf:
+            - $ref: '#/components/schemas/PageMeta'
+            - type: object
+              required: [as_of]
+              properties:
+                as_of:
+                  $ref: '#/components/schemas/Timestamp'
+    Error:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          additionalProperties: false
+          properties:
+            code:
+              type: string
+            message:
+              type: string
