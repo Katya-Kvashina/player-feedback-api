@@ -19,5 +19,7 @@ FROM runtime AS app
 COPY composer.json composer.lock ./
 COPY public/ public/
 COPY src/ src/
+COPY bin/ bin/
+COPY database/ database/
 
 RUN COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --no-interaction --no-progress --classmap-authoritative

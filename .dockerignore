@@ -9,3 +9,8 @@
 !public/**
 !src/
 !src/**
+!bin/
+!bin/migrate.php
+!database/
+!database/migrations/
+!database/migrations/*.sql
