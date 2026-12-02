@@ -1,5 +1,7 @@
 import requests
 
+from api_contract import assert_response
+
 
 def test_health_confirms_database_connection(api_base_url):
     response = requests.get(f"{api_base_url}/health", timeout=5)
@@ -8,6 +10,7 @@ def test_health_confirms_database_connection(api_base_url):
     assert response.headers["Content-Type"] == "application/json"
     assert response.headers["Cache-Control"] == "no-store"
     assert response.json() == {"status": "ok"}
+    assert_response("GET", response)
 
 
 def test_unknown_route_returns_json_error(api_base_url):
