@@ -1,12 +1,4 @@
-import os
-
-import pytest
 import requests
-
-
-@pytest.fixture(scope="module")
-def api_base_url():
-    return os.environ.get("API_BASE_URL", "http://127.0.0.1:8080").rstrip("/")
 
 
 def test_health_confirms_database_connection(api_base_url):

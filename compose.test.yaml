@@ -1,0 +1,16 @@
+services:
+  nginx:
+    ports: !reset []
+
+  tests:
+    build: ./tests
+    environment:
+      API_BASE_URL: http://nginx
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: ${DB_NAME:?Set DB_NAME in .env.test}
+      PGUSER: ${DB_USER:?Set DB_USER in .env.test}
+      PGPASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env.test}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env.test}
+    volumes:
+      - ./docs/openapi.yaml:/checks/openapi.yaml:ro

@@ -1,4 +1,4 @@
-"""Targeted MVP checks for the separate pf-api-mvp-check Compose project."""
+"""Targeted MVP checks against the API and isolated database."""
 
 import base64
 from concurrent.futures import ThreadPoolExecutor
@@ -6,7 +6,6 @@ import hashlib
 import hmac
 import json
 import os
-import re
 import subprocess
 import time
 from uuid import uuid4
@@ -15,33 +14,26 @@ import pytest
 import requests
 
 
-PROJECT = os.environ.get("MVP_TEST_PROJECT", "pf-api-mvp-check")
-if re.fullmatch(r"pf-api-mvp-check(?:-[a-z0-9]+)*", PROJECT) is None:
-    raise ValueError("Use a dedicated pf-api-mvp-check Compose project or a suffixed variant")
-
-COMPOSE = ["docker", "compose", "--env-file", ".env.mvp-check", "-p", PROJECT]
 AS_OF = "2026-12-01T12:00:00.000Z"
 
 
 def sql(statement):
-    command = 'psql -X -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
-    return subprocess.run(
-        [*COMPOSE, "exec", "-T", "db", "sh", "-ec", command],
+    result = subprocess.run(
+        ["psql", "-X", "-qAt", "-v", "ON_ERROR_STOP=1"],
         input=statement,
         text=True,
-        check=True,
         capture_output=True,
-    ).stdout.strip()
+        timeout=10,
+    )
+    if result.returncode != 0:
+        pytest.fail(f"Test database query failed: {result.stderr.strip()}")
+    return result.stdout.strip()
 
 
 @pytest.fixture(scope="module")
-def api_url():
-    endpoint = subprocess.run(
-        [*COMPOSE, "port", "nginx", "80"], text=True, capture_output=True, check=True
-    ).stdout.strip()
-    assert endpoint.startswith("127.0.0.1:")
+def api_url(api_base_url):
     assert sql("SELECT count(*) FROM suggestions;") == "0", "Use an isolated database without suggestions"
-    return f"http://{endpoint}/api/v1"
+    return f"{api_base_url}/api/v1"
 
 
 @pytest.fixture
@@ -89,12 +81,7 @@ def create_suggestion(api_url, headers, title):
 
 
 def expired_token(user_id):
-    key = subprocess.run(
-        [*COMPOSE, "exec", "-T", "php", "printenv", "JWT_SECRET"],
-        text=True,
-        capture_output=True,
-        check=True,
-    ).stdout.strip()
+    key = bytes.fromhex(os.environ["JWT_SECRET"])
 
     def encode(data):
         return base64.urlsafe_b64encode(data).rstrip(b"=")
@@ -102,7 +89,7 @@ def expired_token(user_id):
     expires_at = int(time.time()) - 60
     claims = {"iss": "player-feedback-api", "sub": str(user_id), "iat": expires_at - 3600, "exp": expires_at}
     message = encode(b'{"alg":"HS256","typ":"JWT"}') + b"." + encode(json.dumps(claims).encode())
-    signature = hmac.new(bytes.fromhex(key), message, hashlib.sha256).digest()
+    signature = hmac.new(key, message, hashlib.sha256).digest()
     return (message + b"." + encode(signature)).decode()
 
 
