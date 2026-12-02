@@ -15,7 +15,7 @@ Player Feedback API — автономное PHP-приложение с соб�
 | `App\Model\Users`, `Suggestions`, `Votes` | Подготовленные SQL-запросы для пользователей, предложений и голосов. |
 | `App\Database` | PDO-подключение из окружения и классификация ошибок доступности БД. |
 | `App\Http\JsonResponse` | Статус, заголовки, JSON или пустое тело для `204`. |
-| `App\MigrationRunner` | Явная CLI-команда применения SQL-миграций через `bin/migrate.php`. |
+| `App\MigrationRunner` | Применение SQL-миграций через `bin/migrate.php` при старте контейнера PHP, до запуска PHP-FPM. |
 
 ```text
 player-feedback-api/
