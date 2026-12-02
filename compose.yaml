@@ -9,7 +9,7 @@ services:
       - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       php:
-        condition: service_started
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/health"]
       interval: 5s
@@ -20,6 +20,7 @@ services:
     build:
       context: .
       dockerfile: docker/php/Dockerfile
+    command: ["sh", "-ec", "php bin/migrate.php && exec php-fpm"]
     environment:
       DB_HOST: db
       DB_PORT: "5432"
@@ -30,6 +31,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 2s
+      timeout: 3s
+      start_period: 60s
+      retries: 5
 
   db:
     image: postgres:17.12-bookworm
@@ -45,6 +52,17 @@ services:
       interval: 2s
       timeout: 3s
       retries: 15
+
+  swagger:
+    image: swaggerapi/swagger-ui:v5.31.0
+    profiles: [docs]
+    ports:
+      - "127.0.0.1:8082:8080"
+    environment:
+      SWAGGER_JSON: /spec/openapi.yaml
+      VALIDATOR_URL: none
+    volumes:
+      - ./docs/openapi.yaml:/spec/openapi.yaml:ro
 
 volumes:
   postgres-data:

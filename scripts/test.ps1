@@ -13,7 +13,6 @@ function Invoke-Compose {
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
     Invoke-Compose up --build --wait --wait-timeout 60 nginx
-    Invoke-Compose exec -T php php bin/migrate.php
     Invoke-Compose run --build --rm --no-deps -T tests
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
