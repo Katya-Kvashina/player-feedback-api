@@ -247,6 +247,8 @@ def test_recommendations_differ_from_newest_and_popular(api_url, prefix):
     call("GET", recommendations, 422, params={"as_of": "2026-02-29T12:00:00.000Z"})
     call("GET", recommendations, 422, params={"as_of": "9999-12-31T12:00:00.000Z"})
     call("GET", recommendations, 422, params={"as_of": "2026-12-01T12:00:00Z"})
+    oversized = call("GET", recommendations, 413, data=b"x" * (16 * 1024 + 1))
+    assert oversized.json()["error"]["code"] == "body_too_large"
 
     vote = f"{path}/{ids['supported']}/vote"
     call("PUT", vote, 204, headers=headers)

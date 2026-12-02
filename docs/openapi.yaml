@@ -1,7 +1,7 @@
 openapi: 3.0.4
 info:
   title: Player Feedback API
-  version: 0.2.0
+  version: 1.0.0
   description: Контракт реализованных операций Player Feedback API.
 servers:
   - url: http://127.0.0.1:8080
@@ -119,6 +119,8 @@ paths:
               example: {id: 7, login: player_7}
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -149,6 +151,8 @@ paths:
               example: {items: [], meta: {page: 1, limit: 20, total: 0}}
         '422':
           $ref: '#/components/responses/ValidationError'
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -230,6 +234,8 @@ paths:
                 meta: {page: 1, limit: 20, total: 1, as_of: '2026-12-01T12:00:00.000Z'}
         '422':
           $ref: '#/components/responses/ValidationError'
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -252,6 +258,8 @@ paths:
           $ref: '#/components/responses/SuggestionNotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -274,6 +282,8 @@ paths:
           $ref: '#/components/responses/SuggestionNotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -293,6 +303,8 @@ paths:
           $ref: '#/components/responses/SuggestionNotFound'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '413':
+          $ref: '#/components/responses/BodyTooLarge'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
