@@ -1,6 +1,6 @@
 # Player Feedback API
 
-Учебный REST API для сбора предложений игроков, голосования и рекомендаций. Стек — PHP 8.4, Composer, PostgreSQL, Nginx, Docker Compose и OpenAPI.
+Учебный REST API для сбора предложений игроков, голосования и рекомендаций. Версия MVP — 1.0.0. Стек — PHP 8.4, Composer, PostgreSQL, Nginx, Docker Compose и OpenAPI.
 
 Нужны Docker Desktop в режиме Linux-контейнеров и Windows PowerShell. Выполняйте команды в корне репозитория. Для первой сборки нужен доступ к сети.
 
@@ -21,6 +21,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test.ps1
 ```
 
 Pytest и валидатор OpenAPI работают в отдельном Compose-проекте. Готовая конфигурация входит в репозиторий, локальный Python не нужен.
+
+## Postman
+
+Запустите приложение, импортируйте [коллекцию Player Feedback API](postman/PlayerFeedbackAPI.postman_collection.json) через **Import** и выберите **Run collection**. При изменении порта обновите переменную коллекции `base_url`. Каждый прогон создаёт демонстрационного пользователя и два предложения. Состав запросов описан в [сценарии тестирования](docs/testing.md#сценарий-postman).
 
 ## Swagger UI
 

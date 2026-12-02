@@ -20,6 +20,7 @@ Player Feedback API — автономное PHP-приложение с соб�
 ```text
 player-feedback-api/
   compose.yaml
+  compose.test.yaml
   composer.json
   composer.lock
   bin/migrate.php
@@ -29,6 +30,7 @@ player-feedback-api/
     php/Dockerfile
     php/app.ini
   public/index.php
+  scripts/{start,test}.ps1
   src/
     Auth/Authenticator.php
     Controller/{AuthController,HealthController,SuggestionController}.php
@@ -38,6 +40,14 @@ player-feedback-api/
     MigrationRunner.php
   docs/
   tests/
+    Dockerfile
+    requirements.txt
+    run-checks.sh
+    conftest.py
+    api_contract.py
+    test_foundation.py
+    test_mvp.py
+  postman/PlayerFeedbackAPI.postman_collection.json
 ```
 
 ## Прохождение запроса
