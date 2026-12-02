@@ -1,0 +1,671 @@
+{
+  "info": {
+    "name": "Player Feedback API — MVP",
+    "description": "Выполняйте запросы по порядку. Для нового прогона начните с Health Check и Register User. Register User создаёт новый логин и сбрасывает значения предыдущего прогона. После проверки в базе остаются демонстрационный пользователь и два предложения.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8080",
+      "type": "string"
+    },
+    {
+      "key": "user_login",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user_password",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "user_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "access_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "first_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "second_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "as_of",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Health Check returns 200 and the expected result\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.status).to.equal(\"ok\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Register User",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"login\": \"{{user_login}}\",\n  \"password\": \"{{user_password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const guid = pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g, \"\");",
+              "pm.collectionVariables.set(\"user_login\", \"Demo_\" + guid.slice(0, 24));",
+              "pm.collectionVariables.set(\"user_password\", pm.variables.replaceIn(\"{{$guid}}\"));",
+              "[\"access_token\", \"user_id\", \"first_id\", \"second_id\", \"as_of\"].forEach(function (key) {",
+              "    pm.collectionVariables.unset(key);",
+              "});"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Register User returns 201 and the expected result\", function () {",
+              "    pm.response.to.have.status(201);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.id).to.be.a(\"number\").and.to.be.above(0);",
+              "    pm.expect(data.login).to.equal(pm.collectionVariables.get(\"user_login\").toLowerCase());",
+              "    pm.expect(data).to.have.all.keys(\"id\", \"login\");",
+              "    pm.collectionVariables.set(\"user_id\", String(data.id));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login User",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"login\": \"{{user_login}}\",\n  \"password\": \"{{user_password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Login User returns 200 and the expected result\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.access_token).to.match(/^[\\w-]+\\.[\\w-]+\\.[\\w-]+$/);",
+              "    pm.expect(data.token_type).to.equal(\"Bearer\");",
+              "    pm.expect(data.expires_in).to.equal(3600);",
+              "    pm.collectionVariables.set(\"access_token\", data.access_token);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get Current User",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/users/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Get Current User returns 200 and the expected result\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    const data = pm.response.json();",
+              "    pm.expect(String(data.id)).to.equal(pm.collectionVariables.get(\"user_id\"));",
+              "    pm.expect(data.login).to.equal(pm.collectionVariables.get(\"user_login\").toLowerCase());",
+              "    pm.expect(data).to.have.all.keys(\"id\", \"login\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create First Suggestion",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/suggestions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Настройка клавиш\",\n  \"description\": \"Предложение для демонстрации API\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Create First Suggestion returns 201 and the expected result\", function () {",
+              "    pm.response.to.have.status(201);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.title).to.equal(\"Настройка клавиш\");",
+              "    pm.expect(data.id).to.be.a(\"number\").and.to.be.above(0);",
+              "    pm.expect(String(data.author.id)).to.equal(pm.collectionVariables.get(\"user_id\"));",
+              "    pm.expect(data.created_at).to.match(/\\.\\d{3}Z$/);",
+              "    pm.expect(data.votes_count).to.equal(0);",
+              "    pm.expect(pm.response.headers.get(\"Location\")).to.equal(\"/api/v1/suggestions/\" + data.id);",
+              "    pm.collectionVariables.set(\"first_id\", String(data.id));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create Second Suggestion",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/suggestions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Тренировочный режим\",\n  \"description\": \"Предложение для демонстрации API\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Create Second Suggestion returns 201 and the expected result\", function () {",
+              "    pm.response.to.have.status(201);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.title).to.equal(\"Тренировочный режим\");",
+              "    pm.expect(data.id).to.be.a(\"number\").and.to.be.above(0);",
+              "    pm.expect(String(data.author.id)).to.equal(pm.collectionVariables.get(\"user_id\"));",
+              "    pm.expect(data.created_at).to.match(/\\.\\d{3}Z$/);",
+              "    pm.expect(data.votes_count).to.equal(0);",
+              "    pm.expect(pm.response.headers.get(\"Location\")).to.equal(\"/api/v1/suggestions/\" + data.id);",
+              "    pm.expect(String(data.id)).not.to.equal(pm.collectionVariables.get(\"first_id\"));",
+              "    pm.collectionVariables.set(\"second_id\", String(data.id));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Vote for Suggestion",
+      "request": {
+        "method": "PUT",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/suggestions/{{first_id}}/vote"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Vote for Suggestion returns 204 and the expected result\", function () {",
+              "    pm.response.to.have.status(204);",
+              "    pm.expect(pm.response.text()).to.equal(\"\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repeat Vote",
+      "request": {
+        "method": "PUT",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/suggestions/{{first_id}}/vote"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Repeat Vote returns 204 and the expected result\", function () {",
+              "    pm.response.to.have.status(204);",
+              "    pm.expect(pm.response.text()).to.equal(\"\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get Suggestion by ID",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/suggestions/{{first_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Get Suggestion by ID returns 200 and the expected result\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    const data = pm.response.json();",
+              "    pm.expect(String(data.id)).to.equal(pm.collectionVariables.get(\"first_id\"));",
+              "    pm.expect(data.votes_count).to.equal(1);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get Newest Suggestions",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/suggestions?sort=newest&page=1&limit=2"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Get Newest Suggestions returns 200 and the expected result\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.items).to.be.an(\"array\");",
+              "    pm.expect(data.meta.page).to.equal(1);",
+              "    pm.expect(data.meta.limit).to.equal(2);",
+              "    pm.expect(data.meta.total).to.be.at.least(2);",
+              "    pm.expect(data.items.length).to.be.within(2, 2);",
+              "    const [first, second] = data.items;",
+              "    const newestFirst = first.created_at > second.created_at ||",
+              "        (first.created_at === second.created_at && first.id > second.id);",
+              "    pm.expect(newestFirst).to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get Popular Suggestions",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/suggestions?sort=popular&page=1&limit=2"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Get Popular Suggestions returns 200 and the expected result\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.items).to.be.an(\"array\");",
+              "    pm.expect(data.meta.page).to.equal(1);",
+              "    pm.expect(data.meta.limit).to.equal(2);",
+              "    pm.expect(data.meta.total).to.be.at.least(2);",
+              "    pm.expect(data.items.length).to.be.within(2, 2);",
+              "    const [first, second] = data.items;",
+              "    const newestFirst = first.created_at > second.created_at ||",
+              "        (first.created_at === second.created_at && first.id > second.id);",
+              "    pm.expect(first.votes_count > second.votes_count || (first.votes_count === second.votes_count && newestFirst)).to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get Recommendations",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/suggestions/recommendations?page=1&limit=1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Get Recommendations returns 200 and the expected result\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.items).to.be.an(\"array\").with.lengthOf(1);",
+              "    pm.expect(data.meta.page).to.equal(1);",
+              "    pm.expect(data.meta.limit).to.equal(1);",
+              "    pm.expect(data.meta.total).to.be.at.least(2);",
+              "    pm.expect(data.items[0].score).to.be.a(\"number\").and.to.be.at.least(0);",
+              "    pm.expect(data.meta.as_of).to.match(/\\.\\d{3}Z$/);",
+              "    pm.collectionVariables.set(\"as_of\", data.meta.as_of);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get Recommendations — Page 2",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/suggestions/recommendations?page=2&limit=1&as_of={{as_of}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Get Recommendations — Page 2 returns 200 and the expected result\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.items).to.be.an(\"array\").with.lengthOf(1);",
+              "    pm.expect(data.meta.page).to.equal(2);",
+              "    pm.expect(data.meta.limit).to.equal(1);",
+              "    pm.expect(data.meta.total).to.be.at.least(2);",
+              "    pm.expect(data.items[0].score).to.be.a(\"number\").and.to.be.at.least(0);",
+              "    pm.expect(data.meta.as_of).to.equal(pm.collectionVariables.get(\"as_of\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Remove Vote",
+      "request": {
+        "method": "DELETE",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/suggestions/{{first_id}}/vote"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Remove Vote returns 204 and the expected result\", function () {",
+              "    pm.response.to.have.status(204);",
+              "    pm.expect(pm.response.text()).to.equal(\"\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify Vote Cancellation",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/api/v1/suggestions/{{first_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Verify Vote Cancellation returns 200 and the expected result\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    const data = pm.response.json();",
+              "    pm.expect(String(data.id)).to.equal(pm.collectionVariables.get(\"first_id\"));",
+              "    pm.expect(data.votes_count).to.equal(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
